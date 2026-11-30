@@ -7,34 +7,31 @@ Use this when defining service tags, module surfaces, layer implementations, run
 One opinionated application-module style uses file-local role names and one canonical ES module namespace projection. Follow the existing codebase's module style when it has one; this convention is not required by Effect.
 
 ```ts
-export type Interface = {
-  readonly get: (
-    id: UserId,
-  ) => Effect.Effect<User, NotFound | PersistenceError>;
-};
+const make = Effect.gen(function* () {
+  const sql = yield* SqlClient.SqlClient;
 
-export class Service extends Context.Service<Service, Interface>()(
+  const get = Effect.fn("UserRepo.get")(function* (id: UserId) {
+    // ...
+  });
+
+  return { get };
+});
+
+type Shape = Effect.Success<typeof make>;
+
+export class Service extends Context.Service<Service, Shape>()(
   "@app/UserRepo",
 ) {}
 
-export const layer = Layer.effect(
-  Service,
-  Effect.gen(function* () {
-    const sql = yield* SqlClient.SqlClient;
-
-    const get = Effect.fn("UserRepo.get")(function* (id: UserId) {
-      // ...
-    });
-
-    return Service.of({ get });
-  }),
-);
+export const layer = Layer.effect(Service, make.pipe(Effect.map(Service.of)));
 
 export class NotFound extends Schema.TaggedErrorClass<NotFound>()(
   "UserRepo.NotFound",
   { id: UserId },
 ) {}
 ```
+
+Infer service shapes from the factory return type with `Effect.Success<typeof make>` instead of maintaining a parallel interface. Keep explicit contracts when they intentionally define an independent boundary.
 
 When the service shape is simple, define it inline with `make` instead of a separate `Interface` type:
 
