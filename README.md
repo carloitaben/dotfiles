@@ -34,7 +34,7 @@ The `explore` and `implement` subagents use the model in `~/.config/opencode/wor
 
 ```sh
 # GPT-6 Luna
-echo 'opencode-go/gpt-6-luna' > ~/.config/opencode/worker-model
+echo 'openai/gpt-6-luna' > ~/.config/opencode/worker-model
 
 # DeepSeek
 echo 'opencode-go/deepseek-v4.1-flash' > ~/.config/opencode/worker-model
