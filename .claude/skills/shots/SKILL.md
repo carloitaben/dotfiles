@@ -80,7 +80,11 @@ python3 -I ~/.dotfiles/.claude/skills/shots/shoot.py shot <name> <url> --scope p
 python3 -I ~/.dotfiles/.claude/skills/shots/shoot.py shot <name> <url> <selector> --scope element [--device desktop|mobile] [--bare] [--pad N] [--note "…"]
 ```
 
-`shoot.py` has no click steps: put the state in the URL (search params, `#hash`), so the fresh browser lands on it. A `#<id>` hash selects and expands that node in tree views.
+Put the state in the URL where it fits (search params, `#hash`), so the fresh browser lands on it. A `#<id>` hash selects and expands that node in tree views. A state the URL cannot hold (an open dialog, a filled field) takes `--do STEP`, repeatable and run in order after the load: `click:TEXT` (a button, link, tab, menu item or option by name), `fill:LABEL=TEXT`, `nth:N=SELECTOR` (the Nth match of a CSS selector, from 0), `press:KEY`, `wait:MS`. A step that matches nothing fails the run.
+
+```
+python3 -I ~/.dotfiles/.claude/skills/shots/shoot.py shot <name> <url> --scope page --do 'click:Move to folder' --do 'fill:Folder=2024'
+```
 
 `shoot.py` opens a fresh browser at the device size, reads the size back and fails when it did not apply. A page shot takes the viewport. An element shot hides everything around the target (siblings of the target and its ancestors, so overlays and cookie banners go too), scrolls to the top and takes an element screenshot.
 

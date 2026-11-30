@@ -2,8 +2,11 @@
 """Screenshot a page or one element and record it in the session's shots manifest.
 
 Usage:
-  shoot.py <shot|before|after> <name> <url> --scope page    [--device desktop|mobile] [--full] [--zoom N] [--note TEXT]
-  shoot.py <shot|before|after> <name> <url> <selector> --scope element [--device desktop|mobile] [--note TEXT] [--bare] [--pad 24]
+  shoot.py <shot|before|after> <name> <url> --scope page    [--device desktop|mobile] [--full] [--zoom N] [--do STEP]... [--note TEXT]
+  shoot.py <shot|before|after> <name> <url> <selector> --scope element [--device desktop|mobile] [--do STEP]... [--note TEXT] [--bare] [--pad 24]
+
+--do STEP (repeatable) runs on the loaded page, in order, before the shot: click:TEXT, fill:LABEL=TEXT,
+press:KEY, wait:MS (see steps.py). It reaches states a URL cannot: an open dialog, a filled field.
 
 --scope page: the viewport as the user sees it, app chrome included. --full captures the whole
 page height instead of the viewport. --zoom N scales the page (0.8 fits more into the frame).
@@ -30,6 +33,9 @@ import os
 import subprocess
 import sys
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import steps
 
 # Pick the target (the subject, or its first ancestor that does not sit flush with it),
 # crop it to its visible content and wrap it in padding, then hide every sibling of the target and of its ancestors: the target moves to the top
@@ -142,10 +148,15 @@ def main():
     p.add_argument("--device", choices=list(DEVICES), default="desktop")
     p.add_argument("--full", action="store_true")
     p.add_argument("--zoom", type=float, default=1.0)
+    p.add_argument("--do", action="append", default=[], dest="steps")
     p.add_argument("--note", default="")
     p.add_argument("--bare", action="store_true")
     p.add_argument("--pad", type=int, default=24)
     a = p.parse_args()
+    try:
+        do = [steps.parse(raw) for raw in a.steps]
+    except ValueError as e:
+        sys.exit(str(e))
 
     if a.scope == "element" and not a.selector:
         sys.exit("--scope element needs a selector")
@@ -171,6 +182,7 @@ def main():
     viewport, emulation = DEVICES[a.device]
     open_with_device(a.url, a.device, emulation)
     browser("wait", "2500")
+    steps.run(do, sys.exit)
     if a.scope == "element":
         isolated = browser("eval", ISOLATE % (json.dumps(a.selector), json.dumps(not a.bare), a.pad))
         if "missing" in isolated:
@@ -205,6 +217,8 @@ def main():
         entry["selector"] = a.selector
     if a.scope == "page":
         entry.update(full=a.full, zoom=a.zoom)
+    if a.steps:
+        entry["do"] = a.steps
     if a.note:
         entry["note"] = a.note
     entry.setdefault("note", "")

@@ -1,16 +1,16 @@
 #!/usr/bin/env python3
-"""Record a page load, and optionally one click, as a video in the session's shots manifest.
+"""Record a page load, and optionally steps after it, as a video in the session's shots manifest.
 
 Usage:
-  clip.py <clip|before|after> <name> <url> [--click TEXT] [--delay MS] [--seconds N] [--note TEXT]
+  clip.py <clip|before|after> <name> <url> [--do STEP]... [--delay MS] [--seconds N] [--note TEXT]
 
 `clip` records one video (entry kind "video", key `video`). `before` and `after` record the two
 sides of a comparison (entry kind "video-comparison", keys `before`, `after`).
 
 The recording starts on a blank page of the url's origin, then navigates to <url> as a hard load,
-the way a user enters it. --click TEXT then clicks the first link, button, label or tab whose
-text contains TEXT, after the page settles. --seconds N is how long to record after the load
-and after the click (default 5). --delay MS holds every fetch/XHR response for MS (default 400)
+the way a user enters it. Each --do STEP (repeatable: click:TEXT, fill:LABEL=TEXT, press:KEY,
+wait:MS; see steps.py) then runs in order, after the page settles. --seconds N is how long to record after the load
+and after the steps (default 5). --delay MS holds every fetch/XHR response for MS (default 400)
 so loading states last long enough to see; pass 0 to record at the real speed.
 
 Writes ~/.claude/shots/$CLAUDE_CODE_SESSION_ID/<name>/<phase>.webm, a <phase>-sheet.png contact
@@ -29,16 +29,9 @@ import urllib.parse
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+import steps
 LEAD_IN_SLACK = 0.2  # seconds of blank page kept before the navigation
-
-CLICK = """(() => {
-  const el = [...document.querySelectorAll("a, button, label, [role=tab]")]
-    .find((e) => e.textContent.includes(%s));
-  if (!el) return "missing";
-  el.click();
-  return "ok";
-})()"""
-
 
 def fail(msg):
     sys.exit(f"[clip] {msg}")
@@ -71,7 +64,7 @@ def git(*args):
     return subprocess.run(["git", *args], capture_output=True, text=True, check=True).stdout.strip()
 
 
-def record(url, click, delay, seconds, out):
+def record(url, do, delay, seconds, out):
     """Warm the page, then record a hard load of it. Returns the seconds of lead-in to trim."""
     origin = "{0.scheme}://{0.netloc}".format(urllib.parse.urlparse(url))
     # The warm-up pays the dev server's cold compile before the recording, and yields the
@@ -96,9 +89,8 @@ def record(url, click, delay, seconds, out):
         navigated = time.monotonic() - started
         ab("eval", f"location.href = {json.dumps(url)}")
         time.sleep(seconds)
-        if click:
-            if evaluate(CLICK % json.dumps(click)) == "missing":
-                fail(f"nothing to click with text {click!r} at {url}")
+        if do:
+            steps.run(do, fail)
             time.sleep(seconds)
         ab("record", "stop")
     finally:
@@ -112,11 +104,15 @@ def main():
     p.add_argument("phase", choices=["clip", "before", "after"])
     p.add_argument("name")
     p.add_argument("url")
-    p.add_argument("--click")
+    p.add_argument("--do", action="append", default=[], dest="steps")
     p.add_argument("--delay", type=int, default=400)
     p.add_argument("--seconds", type=float, default=5)
     p.add_argument("--note", default="")
     a = p.parse_args()
+    try:
+        do = [steps.parse(raw) for raw in a.steps]
+    except ValueError as e:
+        fail(str(e))
 
     session = os.environ.get("CLAUDE_CODE_SESSION_ID") or fail("CLAUDE_CODE_SESSION_ID is not set")
     root = Path.home() / ".claude" / "shots" / session
@@ -131,7 +127,7 @@ def main():
     folder.mkdir(parents=True, exist_ok=True)
     raw, video = folder / f"{a.phase}-raw.webm", folder / f"{a.phase}.webm"
     ab("close")
-    trim = record(a.url, a.click, a.delay, a.seconds, raw)
+    trim = record(a.url, do, a.delay, a.seconds, raw)
     ffmpeg("-ss", f"{trim:.2f}", "-i", str(raw), "-c:v", "libvpx-vp9", "-b:v", "0", "-crf", "32", str(video))
     print(f"[clip] recorded {duration(raw):.1f}s, trimmed {trim:.1f}s lead-in -> {duration(video):.1f}s", file=sys.stderr)
     raw.unlink()
@@ -143,8 +139,8 @@ def main():
         entry = {"name": a.name, "kind": kind}
         entries.append(entry)
     entry.update(url=a.url, delay=a.delay, **{key: str(video)})
-    if a.click:
-        entry["click"] = a.click
+    if a.steps:
+        entry["do"] = a.steps
     if a.note:
         entry["note"] = a.note
     entry.setdefault("note", "")
