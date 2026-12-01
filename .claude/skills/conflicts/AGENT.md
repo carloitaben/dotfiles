@@ -8,7 +8,7 @@ A `stack` unit follows [STACK.md](STACK.md) instead of the steps below.
 
 One branch, merged with `origin/<base>`.
 
-1. **Prepare**: `merge.py prepare <branch> --base <base> --sha <headSha>`. A failure is a **blocker**: report `failed` with its error and change nothing.
+1. **Prepare**: `merge.py prepare <branch> --base <base> --sha <headSha> --repo <repoRoot>`. A failure is a **blocker**: report `failed` with its error and change nothing.
    - `clean`: report `clean`. With `mergedLocally`, the merge commit is unpushed; retain the worktree and say so.
    - `conflicted`: continue.
 2. **Resolve**: load `resolving-merge-conflicts` and follow **Ask-mode** for the listed files. Pending briefings leave the merge in progress; report `needs-input` with every briefing, auto-resolution, and the worktree path. Resume with the answers. Done when no file is unmerged.

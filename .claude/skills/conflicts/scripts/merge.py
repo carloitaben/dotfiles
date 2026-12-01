@@ -110,6 +110,8 @@ def hunk_count(worktree, name):
 
 
 def prepare(args):
+    if args.repo:
+        os.chdir(args.repo)
     git("fetch", "origin")
     remote_sha = out("rev-parse", f"origin/{args.branch}")
     if remote_sha != args.sha:
@@ -300,6 +302,7 @@ def main():
     sub.add_argument("branch")
     sub.add_argument("--base", required=True)
     sub.add_argument("--sha", required=True, help="PR head SHA from the planner")
+    sub.add_argument("--repo", help="checkout of the PR's repository (planner's repoRoot); default is the current directory")
     sub.set_defaults(run=prepare)
 
     sub = commands.add_parser("lockfile")

@@ -1,7 +1,6 @@
 ---
 name: pr-shots
 description: Upload this session's screenshots, single shots and before/after comparisons, to a PR and add them to its description.
-disable-model-invocation: true
 ---
 
 Put this session's screenshots into the PR description with a full-width table only where two images belong together: Desktop | Mobile for each `<stem>-desktop` + `<stem>-mobile` pair, Before | After for a comparison. Every other single shot is one captioned image. The screenshots come from `/shots`. A video entry (`clip.py`) is one captioned video; a video comparison is a Before | After table of two videos.

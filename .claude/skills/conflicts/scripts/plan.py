@@ -190,6 +190,7 @@ def main():
         for branch in unit["branches"]:
             branch["local"] = local_state(branch["branch"], branch["headSha"], trees)
     result["mergeabilityUnknown"] = unknown
+    result["repoRoot"] = run("git", "rev-parse", "--show-toplevel")
     print(json.dumps(result, indent=2))
 
 

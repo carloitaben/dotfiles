@@ -22,7 +22,7 @@ Each branch carries `local.blockers`. Ask the user what to do with every blocked
 
 ## 2. Dispatch
 
-One subagent per unit, in parallel across units. Give each the complete unit, the absolute `<skill-directory>`, and the instruction to read and follow [AGENT.md](AGENT.md). Done when every agent has reported.
+One subagent per unit, in parallel across units. Give each the complete unit, the planner's `repoRoot`, the absolute `<skill-directory>`, and the instruction to read and follow [AGENT.md](AGENT.md). Done when every agent has reported.
 
 ## 3. Brief and resume
 
