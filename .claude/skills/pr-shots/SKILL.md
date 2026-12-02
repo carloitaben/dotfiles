@@ -46,3 +46,16 @@ python3 -I ~/.dotfiles/.claude/skills/pr-shots/update-body.py write <pr> <scratc
 It replaces the `## Proof` section, else appends it, in the table layout above. Name a responsive pair `<stem>-desktop` and `<stem>-mobile` so it lands in one Desktop | Mobile table.
 
 Done when it reports every image in the PR body (exit 0).
+
+## Retaking some shots
+
+When the PR's `## Proof` already holds every shot and only some were retaken, pass their names to steps 2 to 4 so the rest stay as they are, even when they are older than HEAD:
+
+```
+python3 -I ~/.dotfiles/.claude/skills/pr-shots/update-body.py check <name>...
+python3 -I ~/.dotfiles/.claude/skills/pr-shots/update-body.py paths <name>... | xargs python3 -I ~/.dotfiles/.claude/skills/pr-shots/upload.py <pr-url> > <scratchpad>/urls.json
+python3 -I ~/.dotfiles/.claude/skills/pr-shots/update-body.py swap <pr> <scratchpad>/urls.json <name>...
+```
+
+`swap` rewrites only those entries' blocks. To replace one image of a comparison (only the After), upload just that file: an image left out of `urls.json` keeps its current URL. Done when `swap` reports each name swapped (exit 0).
+

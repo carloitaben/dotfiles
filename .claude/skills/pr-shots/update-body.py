@@ -14,11 +14,14 @@ Images carry a `width` far above the description's width. GitHub sizes a table t
 so widths that overflow make it span the full width and scale the images down together.
 
 Usage:
-  update-body.py check               exit 1 unless every shot is present and current
-  update-body.py paths               print the image paths to upload, one per line
-  update-body.py write <pr> <urls>   <urls> is upload.py's JSON {image path: url} (a file)
+  update-body.py check [name...]               exit 1 unless every shot (or each named one) is present and current
+  update-body.py paths [name...]               print the image paths to upload, one per line
+  update-body.py write <pr> <urls>             <urls> is upload.py's JSON {image path: url} (a file)
+  update-body.py swap <pr> <urls> <name...>    replace only the named entries' blocks in `## Proof`
 
 `check` is stale when a shot's head_sha differs from HEAD.
+`swap` keeps every other block as it is. An image missing from <urls> keeps the URL its block
+already holds, so a comparison can swap only its After. A pair is named by either device's name.
 """
 import json
 import os
@@ -122,6 +125,57 @@ def section(entries, urls):
     return "\n".join(out)
 
 
+def select(entries, names):
+    """The named entries, a Desktop | Mobile pair's other half included."""
+    if not names:
+        return entries
+    known = {e["name"] for e in entries}
+    unknown = [n for n in names if n not in known]
+    if unknown:
+        fail(f"no shot named {', '.join(unknown)}; have {', '.join(sorted(known))}")
+    stems = {pair_stem(e) for e in entries if e["name"] in names} - {None}
+    return [e for e in entries if e["name"] in names or pair_stem(e) in stems]
+
+
+def blocks(proof):
+    """`**<heading>**` blocks of a Proof section, by heading."""
+    parts = re.split(r"(?m)^(?=\*\*[^*\n]+\*\*)", proof)
+    return {re.match(r"\*\*([^*\n]+)\*\*", p).group(1): p for p in parts if p.startswith("**")}
+
+
+def swap(pr, urls_file, names):
+    entries = manifest()
+    chosen = select(entries, names)
+    check(chosen)
+    urls = json.loads(Path(urls_file).read_text())
+    body = run("gh", "pr", "view", pr, "--json", "body", "-q", ".body").rstrip("\n")
+    m = re.search(r"(?ms)^## Proof\n.*?(?=^## |\Z)", body)
+    if not m:
+        fail("the PR body has no `## Proof` section; use write")
+    proof, old = m.group(0), blocks(m.group(0))
+    groups = {}
+    for e in chosen:
+        groups.setdefault(pair_stem(e) or e["name"], []).append(e)
+    for heading, group in groups.items():
+        if heading not in old:
+            fail(f"no **{heading}** block in the PR body; use write")
+        files = [image for e in group for image in images(e)]
+        held = re.findall(r"https://github\.com/user-attachments/assets/[\w-]+", old[heading])
+        if len(held) != len(files):
+            fail(f"**{heading}** holds {len(held)} uploads, the manifest has {len(files)}; use write")
+        merged = {f: urls.get(f, h) for f, h in zip(files, held)}
+        new = section(group, merged).removeprefix("## Proof\n\n").rstrip("\n") + "\n\n"
+        proof = proof.replace(old[heading], new if old[heading].endswith("\n\n") else new.rstrip("\n") + "\n", 1)
+    body = body[:m.start()] + proof + body[m.end():]
+    with tempfile.NamedTemporaryFile("w", suffix=".md", delete=False) as f:
+        f.write(body.rstrip("\n") + "\n")
+    run("gh", "pr", "edit", pr, "--body-file", f.name)
+    final = run("gh", "pr", "view", pr, "--json", "body", "-q", ".body")
+    missing = [u for u in urls.values() if u not in final]
+    print(f"swapped {', '.join(groups)}" + (f"; missing {missing}" if missing else ""))
+    sys.exit(1 if missing else 0)
+
+
 def write(pr, urls_file):
     entries, urls = manifest(), json.loads(Path(urls_file).read_text())
     body = run("gh", "pr", "view", pr, "--json", "body", "-q", ".body").rstrip("\n")
@@ -141,11 +195,13 @@ def write(pr, urls_file):
 def main():
     cmd = sys.argv[1] if len(sys.argv) > 1 else ""
     if cmd == "check":
-        check(manifest())
+        check(select(manifest(), sys.argv[2:]))
     elif cmd == "paths":
-        print("\n".join(image for e in manifest() for image in images(e)))
+        print("\n".join(image for e in select(manifest(), sys.argv[2:]) for image in images(e)))
     elif cmd == "write" and len(sys.argv) == 4:
         write(sys.argv[2], sys.argv[3])
+    elif cmd == "swap" and len(sys.argv) >= 5:
+        swap(sys.argv[2], sys.argv[3], sys.argv[4:])
     else:
         fail(__doc__)
 
