@@ -1,10 +1,10 @@
 ---
 name: shots
-description: Screenshot pages or components, or record loading sequences as video, and file them under this session. Before/after comparison on request.
+description: Screenshot pages or components, or record loading sequences as video, and file them under the current branch. Before/after comparison on request.
 disable-model-invocation: true
 ---
 
-Screenshot the UI the user named and file it under this session. `/pr-shots` later uploads it.
+Screenshot the UI the user named and file it under the current branch. `/pr-shots` later uploads it.
 
 **Video**: when the point is a sequence in time (loading states, spinner order, a transition) and not one moment, read [VIDEO.md](VIDEO.md) and follow it in place of steps 3 and 4. A video comparison reads [COMPARE.md](COMPARE.md) for the base-files swap too.
 
@@ -12,7 +12,7 @@ Screenshot the UI the user named and file it under this session. `/pr-shots` lat
 
 ## Store
 
-`~/.claude/shots/$CLAUDE_CODE_SESSION_ID/`: `manifest.json` plus `<name>/shot.png`. The session has shots when `manifest.json` exists.
+`~/.claude/shots/<repo>/<branch>/` (`/` in the branch becomes `__`): `manifest.json` plus `<name>/shot.png`. The branch has shots when `manifest.json` exists. Any session on that branch shares the store; a detached HEAD has none.
 
 Entry shape, written by `shoot.py` (`clip.py` writes `"kind": "video"` with `video`, or `"video-comparison"` with `before` and `after`):
 
@@ -22,7 +22,7 @@ Entry shape, written by `shoot.py` (`clip.py` writes `"kind": "video"` with `vid
  "head_sha": "<HEAD at the shot>", "note": ""}
 ```
 
-One store per PR when a session shoots several: run `shoot.py` and `/pr-shots` with `CLAUDE_CODE_SESSION_ID=pr-<number>`, on that PR's branch (`head_sha` must equal the branch's HEAD).
+Shooting for another PR: check out its branch first (`head_sha` must equal the branch's HEAD).
 
 ## 1. Choose shots
 

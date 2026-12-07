@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Record a page load, and optionally steps after it, as a video in the session's shots manifest.
+"""Record a page load, and optionally steps after it, as a video in the current branch's shots manifest.
 
 Usage:
   clip.py <clip|before|after> <name> <url> [--do STEP]... [--delay MS] [--seconds N] [--note TEXT]
@@ -13,7 +13,7 @@ wait:MS; see steps.py) then runs in order, after the page settles. --seconds N i
 and after the steps (default 5). --delay MS holds every fetch/XHR response for MS (default 400)
 so loading states last long enough to see; pass 0 to record at the real speed.
 
-Writes ~/.claude/shots/$CLAUDE_CODE_SESSION_ID/<name>/<phase>.webm, a <phase>-sheet.png contact
+Writes ~/.claude/shots/<repo>/<branch>/<name>/<phase>.webm, a <phase>-sheet.png contact
 sheet (4 frames per second) to read the video by, and upserts the entry in manifest.json.
 Needs agent-browser, ffmpeg and node on PATH. An app behind a login: set AGENT_BROWSER_SESSION
 and AGENT_BROWSER_RESTORE to the signed-in session first; the recording context starts without
@@ -31,6 +31,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import steps
+import store
 LEAD_IN_SLACK = 0.2  # seconds of blank page kept before the navigation
 
 def fail(msg):
@@ -114,8 +115,7 @@ def main():
     except ValueError as e:
         fail(str(e))
 
-    session = os.environ.get("CLAUDE_CODE_SESSION_ID") or fail("CLAUDE_CODE_SESSION_ID is not set")
-    root = Path.home() / ".claude" / "shots" / session
+    root = store.root()
     manifest_path = root / "manifest.json"
     entries = json.loads(manifest_path.read_text()) if manifest_path.exists() else []
     kind = "video" if a.phase == "clip" else "video-comparison"

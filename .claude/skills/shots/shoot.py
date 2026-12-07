@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Screenshot a page or one element and record it in the session's shots manifest.
+"""Screenshot a page or one element and record it in the current branch's shots manifest.
 
 Usage:
   shoot.py <shot|before|after> <name> <url> --scope page    [--device desktop|mobile] [--full] [--zoom N] [--do STEP]... [--note TEXT]
@@ -21,7 +21,7 @@ colour on every side, so no edge of the image is flush with it; --pad 0 leaves a
 --device desktop: MacBook Pro 14", 1512x982 CSS px at 2x (default).
 --device mobile: iPhone 16 Pro, 402x874 CSS px at 3x, touch and mobile user agent.
 
-Writes ~/.claude/shots/$CLAUDE_CODE_SESSION_ID/<name>/<phase>.png and upserts the
+Writes ~/.claude/shots/<repo>/<branch>/<name>/<phase>.png and upserts the
 entry for <name> in manifest.json next to it. Needs agent-browser on PATH.
 
 `shot` records a single screenshot (entry kind "shot", key `image`). `before` and `after`
@@ -36,6 +36,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import steps
+import store
 
 # Pick the target (the subject, or its first ancestor that does not sit flush with it),
 # crop it to its visible content and wrap it in padding, then hide every sibling of the target and of its ancestors: the target moves to the top
@@ -165,10 +166,7 @@ def main():
     if a.scope == "element" and (a.full or a.zoom != 1.0):
         sys.exit("--full and --zoom apply to --scope page")
 
-    session = os.environ.get("CLAUDE_CODE_SESSION_ID")
-    if not session:
-        sys.exit("CLAUDE_CODE_SESSION_ID is not set")
-    root = Path.home() / ".claude" / "shots" / session
+    root = store.root()
     manifest_path = root / "manifest.json"
     entries = json.loads(manifest_path.read_text()) if manifest_path.exists() else []
     kind = "shot" if a.phase == "shot" else "comparison"

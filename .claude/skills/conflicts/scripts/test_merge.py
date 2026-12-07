@@ -81,6 +81,34 @@ class MergeFlow(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertIn("conflict markers", refused["error"])
 
+    def test_take_both_keeps_branch_then_base_and_stages(self):
+        _, prepared = self.prepare()
+        worktree = prepared["worktree"]
+        code, resolved = script(MERGE, "resolve", worktree, "app.txt", "--take-both", cwd=self.repo)
+        self.assertEqual((code, resolved["status"], resolved["staged"]), (0, "resolved", True))
+        with open(os.path.join(worktree, "app.txt")) as handle:
+            self.assertEqual(handle.read(), "feature\nmain\n")
+        code, finished = script(MERGE, "finish", worktree, cwd=self.repo)
+        self.assertEqual((code, finished["status"]), (0, "pushed"))
+
+    def test_take_both_one_hunk_leaves_the_rest_unstaged(self):
+        _, prepared = self.prepare()
+        worktree = prepared["worktree"]
+        path = os.path.join(worktree, "app.txt")
+        with open(path) as handle:
+            hunk = handle.read()
+        diff3 = hunk.replace("=======\n", "||||||| ancestor\none\n=======\n")
+        with open(path, "w") as handle:
+            handle.write(diff3 + "mid\n" + hunk)
+        code, partial = script(MERGE, "resolve", worktree, "app.txt", "--take-both", "--hunk", "1", "--base-first", cwd=self.repo)
+        self.assertEqual((code, partial["status"], partial["remainingHunks"]), (0, "partial", 1))
+        with open(path) as handle:
+            self.assertEqual(handle.read(), "main\nfeature\nmid\n" + hunk)
+        self.assertIn("app.txt", git("diff", "--name-only", "--diff-filter=U", cwd=worktree))
+        code, refused = script(MERGE, "resolve", worktree, "app.txt", "--take-both", "--hunk", "3", cwd=self.repo)
+        self.assertEqual(code, 1)
+        self.assertIn("no hunk 3", refused["error"])
+
     def test_stale_planner_sha_fails_without_creating_a_worktree(self):
         code, failed = self.prepare(sha="0" * 40)
         self.assertEqual(code, 1)

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Read this session's shots manifest; fill a PR description's `## Proof` section.
+"""Read the current branch's shots manifest; fill a PR description's `## Proof` section.
 
 An entry is a single `shot` (one image), a before/after `comparison` (two images), a `video`
 (one video) or a `video-comparison` (before and after videos).
@@ -31,16 +31,18 @@ import sys
 import tempfile
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "shots"))
+import store
+
 
 def fail(msg):
     sys.exit(f"[pr-shots] {msg}")
 
 
 def manifest():
-    session = os.environ.get("CLAUDE_CODE_SESSION_ID") or fail("CLAUDE_CODE_SESSION_ID is not set")
-    path = Path.home() / ".claude" / "shots" / session / "manifest.json"
+    path = store.root() / "manifest.json"
     if not path.exists():
-        fail(f"no shots for this session: {path}")
+        fail(f"no shots for this branch: {path}")
     return json.loads(path.read_text())
 
 

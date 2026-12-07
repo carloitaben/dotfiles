@@ -2,6 +2,7 @@
 """Deterministic steps of resolving a standalone branch's conflicts with its base.
 
   prepare   worktree + merge origin/<base>; lists conflicted files
+  resolve   keep both sides of a file's hunks, branch side first unless --base-first
   lockfile  regenerate a conflicted lockfile from the base's
   check     install dependencies, then typecheck and lint the changed packages
   finish    verify resolution, complete the merge, push, remove a temporary worktree
@@ -159,6 +160,51 @@ def prepare(args):
     return {"status": "conflicted", "worktree": path, "temporary": temporary, "branch": args.branch, "files": files}
 
 
+def resolve(args):
+    if args.path not in unmerged_files(args.worktree):
+        raise Failure(f"{args.path} is not unmerged")
+    file = os.path.join(args.worktree, args.path)
+    with open(file) as handle:
+        lines = handle.readlines()
+
+    total = sum(line.startswith("<<<<<<< ") for line in lines)
+    chosen = set(args.hunk or range(1, total + 1))
+    unknown = sorted(n for n in chosen if not 1 <= n <= total)
+    if unknown:
+        raise Failure(f"{args.path} has {total} hunks; no hunk {', '.join(map(str, unknown))}")
+    order = ("base", "branch") if args.base_first else ("branch", "base")
+
+    result, number, section = [], 0, None
+    for line in lines:
+        if section is None:
+            if line.startswith("<<<<<<< "):
+                number += 1
+                section, raw, sides = "branch", [line], {"branch": [], "ancestor": [], "base": []}
+            else:
+                result.append(line)
+            continue
+        raw.append(line)
+        if section == "branch" and line.startswith("||||||| "):
+            section = "ancestor"
+        elif section != "base" and line.rstrip("\r\n") == "=======":
+            section = "base"
+        elif section == "base" and line.startswith(">>>>>>> "):
+            result.extend(sides[order[0]] + sides[order[1]] if number in chosen else raw)
+            section = None
+        else:
+            sides[section].append(line)
+    if section is not None:
+        raise Failure(f"{args.path} has an unterminated hunk {number}")
+
+    with open(file, "w") as handle:
+        handle.writelines(result)
+    remaining = total - len(chosen)
+    if not remaining:
+        git("add", args.path, cwd=args.worktree)
+    return {"status": "resolved" if not remaining else "partial", "path": args.path,
+            "keptBoth": sorted(chosen), "order": "-".join(order), "remainingHunks": remaining, "staged": not remaining}
+
+
 def lockfile(args):
     state = read_state(args.worktree)
     base = f"origin/{state['base']}"
@@ -304,6 +350,15 @@ def main():
     sub.add_argument("--sha", required=True, help="PR head SHA from the planner")
     sub.add_argument("--repo", help="checkout of the PR's repository (planner's repoRoot); default is the current directory")
     sub.set_defaults(run=prepare)
+
+    sub = commands.add_parser("resolve", help="keep both sides of a file's hunks and stage it once none remain")
+    sub.add_argument("worktree")
+    sub.add_argument("path", help="unmerged file, relative to the worktree")
+    sub.add_argument("--take-both", action="store_true", required=True,
+                     help="keep both sides whole: branch lines, then base lines; drops a diff3 ancestor section")
+    sub.add_argument("--hunk", type=int, action="append", help="1-based hunk to resolve; repeatable; default every hunk")
+    sub.add_argument("--base-first", action="store_true", help="put the base's lines before the branch's")
+    sub.set_defaults(run=resolve)
 
     sub = commands.add_parser("lockfile")
     sub.add_argument("worktree")

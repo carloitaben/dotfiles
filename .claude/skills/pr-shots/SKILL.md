@@ -1,9 +1,9 @@
 ---
 name: pr-shots
-description: Upload this session's screenshots, single shots and before/after comparisons, to a PR and add them to its description.
+description: Upload the current branch's screenshots, single shots and before/after comparisons, to a PR and add them to its description.
 ---
 
-Put this session's screenshots into the PR description with a full-width table only where two images belong together: Desktop | Mobile for each `<stem>-desktop` + `<stem>-mobile` pair, Before | After for a comparison. Every other single shot is one captioned image. The screenshots come from `/shots`. A video entry (`clip.py`) is one captioned video; a video comparison is a Before | After table of two videos.
+Put the current branch's screenshots into the PR description with a full-width table only where two images belong together: Desktop | Mobile for each `<stem>-desktop` + `<stem>-mobile` pair, Before | After for a comparison. Every other single shot is one captioned image. The screenshots come from `/shots`. A video entry (`clip.py`) is one captioned video; a video comparison is a Before | After table of two videos.
 
 ## 1. Resolve the PR
 
@@ -11,7 +11,7 @@ PR = the one passed in, else `gh pr view --json url,number,body` for the current
 
 **No PR: stop.** Say the branch has no PR and none was passed; the user opens one first.
 
-Several PRs in one session: run steps 2 to 4 once per PR, on its branch, with that PR's store (`CLAUDE_CODE_SESSION_ID=pr-<number>`, see the `/shots` store).
+Several PRs: run steps 2 to 4 once per PR, on its branch (the store is per branch, see `/shots`).
 
 ## 2. Get current shots
 
@@ -19,7 +19,7 @@ Several PRs in one session: run steps 2 to 4 once per PR, on its branch, with th
 python3 -I ~/.dotfiles/.claude/skills/pr-shots/update-body.py check
 ```
 
-It fails when this session has no shots, an image is missing, or a shot was taken at an older commit than HEAD. On failure, read and follow `~/.dotfiles/.claude/skills/shots/SKILL.md` for the missing or stale shots (what the user asked to shoot when summoning this skill chooses them), then run `check` again.
+It fails when this branch has no shots, an image is missing, or a shot was taken at an older commit than HEAD. On failure, read and follow `~/.dotfiles/.claude/skills/shots/SKILL.md` for the missing or stale shots (what the user asked to shoot when summoning this skill chooses them), then run `check` again.
 
 Done when `check` passes.
 
