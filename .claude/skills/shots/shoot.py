@@ -2,11 +2,14 @@
 """Screenshot a page or one element and record it in the current branch's shots manifest.
 
 Usage:
-  shoot.py <shot|before|after> <name> <url> --scope page    [--device desktop|mobile] [--full] [--zoom N] [--do STEP]... [--note TEXT]
+  shoot.py <shot|before|after> <name> <url> --scope page    [--device desktop|mobile] [--full] [--zoom N] [--no-js] [--do STEP]... [--note TEXT]
   shoot.py <shot|before|after> <name> <url> <selector> --scope element [--device desktop|mobile] [--do STEP]... [--note TEXT] [--bare] [--pad 24]
 
 --do STEP (repeatable) runs on the loaded page, in order, before the shot: click:TEXT, fill:LABEL=TEXT,
 press:KEY, wait:MS (see steps.py). It reaches states a URL cannot: an open dialog, a filled field.
+
+--no-js blocks every script request, so the shot is the server-rendered page before hydration (blur
+placeholders, icons that change on hydrate). Incompatible with --do, which needs the page's JS.
 
 --scope page: the viewport as the user sees it, app chrome included. --full captures the whole
 page height instead of the viewport. --zoom N scales the page (0.8 fits more into the frame).
@@ -113,7 +116,7 @@ def git(*args):
     return subprocess.run(["git", *args], capture_output=True, text=True, check=True).stdout.strip()
 
 
-def open_with_device(url, device, emulation):
+def open_with_device(url, device, emulation, no_js=False):
     """Open `url` in a fresh browser at the device's size, and fail if the size did not stick.
 
     Device emulation (user agent, touch) does not unset, so each shot starts a fresh browser.
@@ -126,6 +129,8 @@ def open_with_device(url, device, emulation):
         subprocess.run(["agent-browser", "close"], capture_output=True)
         browser("open", url)
         browser(*emulation)
+        if no_js:
+            browser("network", "route", "**", "--abort", "--resource-type", "script")
         browser("open", url)
         got = json.loads(json.loads(browser("eval", "JSON.stringify([innerWidth, innerHeight, devicePixelRatio])")))
         if got == [width, height, scale]:
@@ -149,6 +154,7 @@ def main():
     p.add_argument("--device", choices=list(DEVICES), default="desktop")
     p.add_argument("--full", action="store_true")
     p.add_argument("--zoom", type=float, default=1.0)
+    p.add_argument("--no-js", action="store_true")
     p.add_argument("--do", action="append", default=[], dest="steps")
     p.add_argument("--note", default="")
     p.add_argument("--bare", action="store_true")
@@ -159,6 +165,8 @@ def main():
     except ValueError as e:
         sys.exit(str(e))
 
+    if a.no_js and a.steps:
+        sys.exit("--no-js blocks the page's scripts, so --do steps cannot run")
     if a.scope == "element" and not a.selector:
         sys.exit("--scope element needs a selector")
     if a.scope == "page" and (a.selector or a.bare):
@@ -178,7 +186,7 @@ def main():
     image.parent.mkdir(parents=True, exist_ok=True)
 
     viewport, emulation = DEVICES[a.device]
-    open_with_device(a.url, a.device, emulation)
+    open_with_device(a.url, a.device, emulation, a.no_js)
     browser("wait", "2500")
     steps.run(do, sys.exit)
     if a.scope == "element":
@@ -215,6 +223,8 @@ def main():
         entry["selector"] = a.selector
     if a.scope == "page":
         entry.update(full=a.full, zoom=a.zoom)
+    if a.no_js:
+        entry["no_js"] = True
     if a.steps:
         entry["do"] = a.steps
     if a.note:

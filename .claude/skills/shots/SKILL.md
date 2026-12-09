@@ -82,6 +82,8 @@ python3 -I ~/.dotfiles/.claude/skills/shots/shoot.py shot <name> <url> <selector
 
 Put the state in the URL where it fits (search params, `#hash`), so the fresh browser lands on it. A `#<id>` hash selects and expands that node in tree views. A state the URL cannot hold (an open dialog, a filled field) takes `--do STEP`, repeatable and run in order after the load: `click:TEXT` (a button, link, tab, menu item or option by name), `fill:LABEL=TEXT`, `nth:N=SELECTOR` (the Nth match of a CSS selector, from 0), `press:KEY`, `wait:MS`. A step that matches nothing fails the run.
 
+To shoot the server-rendered page before hydration (blur placeholders, icons that change on hydrate), add `--no-js`: it blocks script requests. Not combinable with `--do`. Use it for both sides of a comparison.
+
 ```
 python3 -I ~/.dotfiles/.claude/skills/shots/shoot.py shot <name> <url> --scope page --do 'click:Move to folder' --do 'fill:Folder=2024'
 ```

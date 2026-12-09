@@ -50,6 +50,9 @@
     "type": "command",
     "command": "bash ~/.claude/statusline-command.sh"
   },
+  "enabledPlugins": {
+    "figma@claude-plugins-official": true
+  },
   "feedbackDrafts": "off",
   "effortLevel": "medium",
   "tui": "default",
