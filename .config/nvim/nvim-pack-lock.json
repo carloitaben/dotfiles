@@ -32,10 +32,6 @@
       "rev": "525b27e98de7cd2a6012d99f45b4fc10676e00e5",
       "src": "https://github.com/echasnovski/mini.tabline"
     },
-    "multicursor.nvim": {
-      "rev": "704b99f10a72cc05d370cfeb294ff83412a8ab55",
-      "src": "https://github.com/jake-stewart/multicursor.nvim"
-    },
     "navi.nvim": {
       "rev": "690195cca497513e70f9a67b108807cfd6263e4c",
       "src": "https://github.com/kitlangton/navi.nvim"

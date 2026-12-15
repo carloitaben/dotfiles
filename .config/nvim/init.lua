@@ -107,3 +107,28 @@ vim.o.winborder      = "single"
 -- H/L switch tabs in normal mode (prev/next), like gT/gt.
 vim.keymap.set('n', 'H', 'gT', { desc = 'Previous tab' })
 vim.keymap.set('n', 'L', 'gt', { desc = 'Next tab' })
+
+-- Native multicursor (see :help multicursor), ported from Zed's keymaps.
+local function mc(lhs, rhs, desc)
+  vim.keymap.set('n', lhs, rhs, { remap = true, desc = '[Zed] Multicursor: ' .. desc })
+end
+
+-- Add cursor at current match, jump to next/prev match (SelectNext/SelectPrevious).
+mc('<D-d>', '1Q*', 'add next match')
+mc('<D-C-d>', '1Q#', 'add previous match')
+mc('gl', '1Q*', 'add next match')
+mc('gL', '1Q#', 'add previous match')
+-- Skip match: move primary cursor without adding (SelectNext replace_newest).
+mc('<D-k><D-d>', '*', 'skip to next match')
+mc('<D-k><D-C-d>', '#', 'skip to previous match')
+mc('g>', '*', 'skip to next match')
+mc('g<', '#', 'skip to previous match')
+-- Cursor on every match (SelectAllMatches).
+mc('<D-S-l>', 'zq*', 'all matches')
+mc('<D-F2>', 'zq*', 'all matches')
+mc('ga', 'zq*', 'all matches')
+-- Add cursor above/below (AddSelectionAbove/Below).
+mc('<D-C-p>', '1Qk', 'add above')
+mc('<D-C-n>', '1Qj', 'add below')
+mc('<D-M-Up>', '1Qk', 'add above')
+mc('<D-M-Down>', '1Qj', 'add below')
