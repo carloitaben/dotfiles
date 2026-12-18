@@ -56,11 +56,7 @@ ZSH_AUTOSUGGEST_HIGHLIGHT_STYLE='fg=244'
 source /opt/homebrew/share/zsh-autosuggestions/zsh-autosuggestions.zsh
 
 # Editor
-if [[ -n $SSH_CONNECTION ]]; then
-  export EDITOR='vim'
-else
-  export EDITOR='zed --wait'
-fi
+export EDITOR='nvim'
 
 export TERMINAL='ghostty'
 export BROWSER=open

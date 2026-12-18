@@ -1,5 +1,10 @@
 os:
-  open: "zed {{filename}}"
+  # Inside Rex: open in a new nvim pane beside the pane lazygit floats over.
+  edit: 'rex do edit_file cwd="$PWD" file={{filename}}'
+  editAtLine: 'rex do edit_file cwd="$PWD" file={{filename}} line={{line}}'
+  editAtLineAndWait: 'rex do edit_file cwd="$PWD" file={{filename}} line={{line}}'
+  open: 'rex do edit_file cwd="$PWD" file={{filename}}'
+  editInTerminal: false
 git:
   diffRenderers:
     - command: delta --paging=never --hunk-header-style=omit --file-style=omit --hyperlinks --hyperlinks-file-link-format="lazygit-edit://{path}:{line}"
